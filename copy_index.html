@@ -1,0 +1,227 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>青森雪道サバイバー</title>
+   <style>
+        /* 画面の設定 */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            font-family: sans-serif; 
+            
+            /* ★背景画像の設定 */
+            background-image: url("douro2.png"); 
+            
+            /* ⭕ 変更：縦幅を画面にぴったり（100%）合わせます */
+            background-size: 100% 100%;       
+            
+            /* ⭕ 変更：中心ではなく、左上（0 0）を基準にします */
+            background-position: 0 0;   
+            
+            /* ⭕ 変更：no-repeat から「repeat-y」（縦方向に繰り返す）に変えたよ！ */
+            background-repeat: repeat-y; 
+            
+            height: 100vh;                
+        }
+        
+        /* プレイヤー（青い四角） */
+        #player { 
+            position: absolute; 
+            bottom: 50px; 
+            left: 150px; 
+            z-index: 100;
+
+            /* ⭕ 変更：40px から 80px に大きくしたよ！ */
+            width: 100px; 
+            height: 200px; 
+
+            /* 青色を消して、画像を表示する設定に変更 */
+            background-image: url("hito2.png"); 
+            
+            /* ⭕ 変更：contain から cover に変えて、枠いっぱいに画像を広げるよ！ */
+            background-size: cover;       
+            
+            background-position: center;   
+            background-repeat: no-repeat;  
+        }
+
+        /* スコアボード */
+        #scoreBoard {
+            position: absolute; top: 10px; left: 10px; 
+            font-size: 20px; font-weight: bold; color: #ff3333; 
+            z-index: 50;
+        }
+
+        /* ゲームオーバー画面 */
+        #gameOverScreen {
+            display: none; /* 最初は隠す */
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            color: white; text-align: center;
+            z-index: 1000;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        #gameOverScreen h1 { font-size: 50px; color: #ff4444; }
+        #gameOverScreen button { 
+            padding: 15px 30px; font-size: 20px; 
+            cursor: pointer; border-radius: 10px; 
+        }
+
+        /* ⭕ レベルアップ時のデカ文字演出 */
+        #levelUpMessage {
+            display: none; /* 最初は隠しておく */
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%); /* 画面の真ん中にぴったり合わせる */
+            font-size: 70px;
+            font-weight: bold;
+            color: #ffcc00; /* カッコいい金色・黄色 */
+            text-shadow: 3px 3px 0px #000; /* 黒い影をつけて文字をクッキリさせる */
+            z-index: 2000; /* 一番手前に表示 */
+            animation: flash 0.5s alternate infinite; /* チカチカ光らせる */
+        }
+        @keyframes flash {
+            from { opacity: 1; } to { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="scoreBoard">生存時間: 0秒</div>
+
+    <div id="player"></div>
+
+    <div id="levelUpMessage">LEVEL UP!</div>
+
+    <div id="gameOverScreen">
+        <h1>GAME OVER</h1>
+        <h2 id="finalScore" style="font-size: 30px; color: yellow;">スコア: 0秒</h2>
+        <p>雪道は危険がいっぱいだ！</p>
+        <button onclick="location.reload()">もう一度挑戦する</button>
+    </div>
+
+    <script>
+        const bgPreload = new Image(); bgPreload.src = "douro2.png";
+        const tsuraraPreload = new Image(); tsuraraPreload.src = "turara2.png";
+        const player = document.getElementById("player");
+        let posX = 150;
+        let score = 0;
+        let gameActive = true; // ゲーム中かどうかのフラグ
+        
+        // ⭕ ここに「レベル」を追加！
+        let level = 1;
+
+        let backgroundScrollY = 0;
+        const scrollSpeed = 5; // 🚀 数字を大きくすると、道路が走るスピードが速くなるよ！
+
+        // 20ミリ秒（1秒に50回）ごとに背景の位置を下へずらしていくタイマー
+        setInterval(() => {
+            if (!gameActive) return; // ゲームオーバーになったら道路も止まるよ
+
+            backgroundScrollY += scrollSpeed;
+            // CSSの background-position-y を書き換えて、画像を下に流す
+            document.body.style.backgroundPositionY = backgroundScrollY + "px";
+        }, 20);
+
+        // スコアを数えるタイマー
+        const scoreTimer = setInterval(() => {
+            if (gameActive) {
+                score++;
+                document.getElementById("scoreBoard").innerText = "生存時間: " + score + "秒";
+                
+                // ⭕ 20秒ごとにレベルアップして、画面にデカ文字を出す処理を追加！
+                if (score % 20 === 0) {
+                    level++;
+                    document.getElementById("scoreBoard").innerText = "生存時間: " + score + "秒 (Lv." + level + ")";
+                    
+                    // デカ文字メッセージを表示する
+                    const lvMsg = document.getElementById("levelUpMessage");
+                    lvMsg.innerText = "LEVEL " + level; // 文字を「LEVEL 2」などに書き換え
+                    lvMsg.style.display = "block";      // 画面に出現！
+                    
+                    // 1秒（1000ミリ秒）経ったら自動的に消す
+                    setTimeout(() => {
+                        lvMsg.style.display = "none";
+                    }, 1000);
+                }
+            }
+        }, 1000);
+
+        // キーボード操作
+        document.addEventListener("keydown", (e) => {
+            if (!gameActive) return;
+            const yukikade = 65;
+            if (e.key === "ArrowRight" && posX < window.innerWidth - yukikade - 40) posX += 20;
+            if (e.key === "ArrowLeft" && posX > yukikade) posX -= 20;
+            player.style.left = posX + "px";
+        });
+
+        // つららを作る関数
+        function createTsurara() {
+            if (!gameActive) return;
+
+            const tsurara = document.createElement("img");
+            tsurara.src = "turara2.png"; 
+            tsurara.style.position = "absolute";
+            let tsuraraY = 0 ;
+            tsurara.style.left = Math.random() * window.innerWidth + "px";
+            tsurara.style.width = "100px";
+            tsurara.style.height = "auto";
+            
+            document.body.appendChild(tsurara);
+
+           
+            const moveInterval = setInterval(() => {
+                if (!gameActive) {
+                    clearInterval(moveInterval);
+                    return;
+                }
+                
+                // ⭕ 修正：最初はスピード「7」でゆっくり、レベルアップごとに「3」ずつ速くなる！
+                tsuraraY += (7 + (level - 1) * 3);
+                tsurara.style.top = tsuraraY + "px";
+
+                // 当たり判定
+                const pRect = player.getBoundingClientRect();
+                const tRect = tsurara.getBoundingClientRect();
+
+                // つららの判定調整
+                const tLeft = tRect.left + 45;
+                const tRight = tRect.right - 45;
+                const tTop = tRect.top + 35;
+                const tBottom = tRect.bottom - 10;
+
+                // ★プレイヤー（人）の判定調整（透明な背景の分を削る！）
+                const pLeft = pRect.left + 30;   // 左右の余白を30ピクセルずつ削る
+                const pRight = pRect.right - 30;
+                const pTop = pRect.top + 100;     // 頭の上の余白を40ピクセル削る
+                const pBottom = pRect.bottom - 10; // 足元の余白を10ピクセル削る
+
+                // 新しいプレイヤーの判定（pLeftなど）を使ってぶつかりをチェック！
+                if (pLeft < tRight && pRight > tLeft &&
+                    pTop < tBottom && pBottom > tTop) {
+                    
+                    gameActive = false; // ゲーム停止
+                    clearInterval(scoreTimer);
+                    
+                    document.getElementById("finalScore").innerText = "スコア: " + score + "秒";
+                    document.getElementById("gameOverScreen").style.display = "flex";
+                }
+
+                if (tsuraraY > window.innerHeight) {
+                    clearInterval(moveInterval);
+                    tsurara.remove();
+                }
+            }, 20);
+        }
+
+        // つららを降らせる周期
+        setTimeout(() => {
+            setInterval(createTsurara, 800);
+        }, 1500);
+    </script>
+</body>
+</html>

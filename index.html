@@ -1,0 +1,496 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>青森雪道サバイバー</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            font-family: sans-serif; 
+            background-image: url("douro2.png"); 
+            background-size: 100% 100%;       
+            background-position: 0 0;   
+            background-repeat: repeat-y; 
+            height: 100vh; 
+            /* 👇 背景を少しだけ暗く（0.2） */
+            background-color: rgba(0, 0, 0, 0.2); 
+            background-blend-mode: multiply;
+        }
+
+        /* 画面レイヤーの設定 */
+        .screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            z-index: 2000;
+            color: white;
+            text-align: center;
+        }
+
+        /* アクティブな画面だけ表示＆クリック可能にする */
+        .screen.active {
+            display: block !important;
+        }
+
+        /* ボタンを真ん中に縦並びにする設定 */
+        .menu-button-container {
+            display: flex;
+            flex-direction: column; 
+            align-items: center;    
+            gap: 15px;             
+            margin-top: 30px;      
+        }
+
+        /* 📋 説明画面用のハコ */
+        .description-box {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #555;
+            border-radius: 10px;
+            padding: 15px;         
+            margin: 15px auto;     
+            width: 75%;
+            text-align: left;
+            line-height: 1.7; 
+        }
+
+        #player { 
+            position: absolute; 
+            bottom: 50px; 
+            left: 150px; 
+            z-index: 100;
+            width: 100px; 
+            height: 200px; 
+            background-image: url("hito2.png"); 
+            background-size: cover;       
+            background-position: center;   
+            background-repeat: no-repeat;  
+        }
+
+        #scoreBoard {
+            position: absolute; top: 10px; left: 10px; 
+            font-size: 20px; font-weight: bold; color: #ff3333; 
+            z-index: 50;
+        }
+
+        #gameOverScreen {
+            display: none;
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            color: white; text-align: center;
+            z-index: 3000;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+        #gameOverScreen h1 { font-size: 50px; color: #ff4444; }
+        #gameOverScreen button { padding: 15px 30px; font-size: 20px; cursor: pointer; border-radius: 10px; margin: 10px; }
+
+        #levelUpMessage {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 70px; font-weight: bold; color: #ffcc00;
+            text-shadow: 3px 3px 0px #000;
+            z-index: 2500;
+            animation: flash 0.5s alternate infinite;
+        }
+        @keyframes flash { from { opacity: 1; } to { opacity: 0.5; } }
+
+        /* 📖 5個並ぶ豆知識のハコスタイル */
+        .zukan-item {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #555;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px auto;
+            width: 80%;
+            text-align: left;
+        }
+        .unlocked { border-color: #ffcc00; background: rgba(255, 204, 0, 0.1); }
+        .zukan-title { font-size: 22px; font-weight: bold; margin-bottom: 5px; }
+        
+        /* 豆知識の表示エリア */
+        #zukan-scroll-area {
+            height: calc(100vh - 220px); 
+            overflow-y: auto;            
+            margin-top: 10px;
+        }
+
+        /* 下部に固定するボタンエリア */
+        .zukan-footer {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+        }
+
+        button { font-size: 20px; padding: 12px 24px; cursor: pointer; border-radius: 5px; position: relative; z-index: 2100; }
+        .page-change-btn { background-color: #008080; color: white; min-width: 100px; font-weight: bold; }
+        .page-change-btn:disabled { background-color: #444; color: #888; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div id="home-screen" class="screen active">
+        <h1 style="margin-top: 100px; font-size: 48px; line-height: 1.3; text-shadow: 3px 3px 6px #000; white-space: nowrap;">
+            青森雪道<br>
+            <span style="color: #ff4500;">サバイバー</span>
+        </h1>
+        <p style="font-size: 22px; color: #ccc; margin-top: 20px;">〜 つららを避けて生き残れ 〜</p>
+        
+        <div class="menu-button-container">
+            <button onclick="showScreen('stage-screen')" style="background-color: #228b22; color: white; width: 260px;">🎮 ゲームをはじめる</button>
+            <button onclick="openZukan()" style="background-color: #ff8c00; color: white; width: 260px;">📖 まめちしき図鑑</button>
+        </div>
+    </div>
+
+    <div id="stage-screen" class="screen">
+        <h1 style="margin-top: 150px; font-size: 40px;">ステージを選んでね！</h1>
+        <div class="menu-button-container">
+            <button onclick="selectStage('tsurara')" style="width: 320px;">つらら版（ステージ1）</button>
+            <button onclick="selectStage('morimori')" style="width: 320px;">障害物もりもり版（ステージ2）</button>
+            <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; margin-top: 20px; font-size: 16px; padding: 8px 16px; width: 180px;">⬅ タイトルにもどる</button>
+        </div>
+    </div>
+
+    <div id="description-screen" class="screen">
+        <h1 id="desc-title" style="margin-top: 60px; color: #ffcc00; font-size: 36px;">ステージ説明</h1>
+        
+        <div class="description-box">
+            <p id="desc-text" style="font-size: 18px; margin: 0;"></p>
+        </div>
+
+        <div class="menu-button-container" style="margin-top: 15px;">
+            <button id="start-game-btn" style="background-color: #ff3333; color: white; width: 320px; font-size: 24px; font-weight: bold; white-space: nowrap;">🚶‍♂️ ゲームスタート！</button>
+            <button onclick="showScreen('stage-screen')" style="background-color: #555; color: white; width: 180px; font-size: 16px; padding: 8px 16px;">⬅ もどる</button>
+        </div>
+    </div>
+
+    <div id="zukan-screen" class="screen">
+        <h1 style="margin-top: 40px; color: #ffcc00; margin-bottom: 5px;">📖 青森まめちしき図鑑</h1>
+        <p id="zukan-page-title" style="font-size: 18px; color: #aaa; margin: 0;">ページ 1 / 2</p>
+        
+        <div id="zukan-scroll-area">
+            <div id="zukan-list"></div>
+        </div>
+
+        <div class="zukan-footer">
+            <button id="prev-page-btn" class="page-change-btn" onclick="changeZukanPage(1)">1ページ目</button>
+            <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; font-size: 16px; padding: 12px 20px;">⬅ もどる</button>
+            <button id="next-page-btn" class="page-change-btn" onclick="changeZukanPage(2)">2ページ目</button>
+        </div>
+    </div>
+
+    <div id="game-container" style="display: none; position: absolute; top:0; left:0; width:100%; height:100%;">
+        <div id="scoreBoard">生存時間: 0秒</div>
+        <div id="player"></div>
+        <div id="levelUpMessage">LEVEL UP!</div>
+    </div>
+
+    <div id="gameOverScreen">
+        <h1 id="screenTitle">GAME OVER</h1>
+        <h2 id="finalScore" style="font-size: 30px; color: yellow;">スコア: 0秒</h2>
+        <p id="screenMessage">雪道は危険がいっぱいだ！</p>
+        <div id="rewardKnowledge" style="display:none; background:rgba(0,191,255,0.2); border:2px dashed #00bfff; padding:15px; border-radius:10px; width:70%; margin:15px auto; text-align:left;"></div>
+        
+        <div>
+            <button onclick="location.reload()" style="background-color: #333; color: white;">タイトルへ戻る</button>
+        </div>
+    </div>
+
+    <script>
+        const player = document.getElementById("player");
+        let posX = 150;
+        let score = 0;
+        let gameActive = false; 
+        let level = 1;
+        let scoreTimer = null;
+        let tsuraraTimer = null; 
+        let backgroundScrollY = 0;
+        const scrollSpeed = 5;
+
+        let currentZukanPage = 1;
+
+        const knowledges = [
+            { id: 1, title: "① 地面からお湯が出る！？", text: "青森の道路には、地面から温かい水（消雪パイプ）を出して雪を溶かす仕掛けがあるんだよ！" },
+            { id: 2, title: "② 車の上の雪は超キケン！", text: "車の上に雪をのせたまま走ると、ブレーキをかけたときにフロントガラスに雪がドサッと落ちてきて前が見えなくなるからとても危険んだ！" },
+            { id: 3, title: "③ つららの漢字と危険性", text: "つららは漢字で『氷柱』って書くよ。青森県では屋根から巨大なつららが落ちてくることがあるから、歩くときは上にも注意しよう！" },
+            { id: 4, title: "④ 世界一の豪雪都市！？", text: "実は青森市は、人口30万人以上の都市の中で『世界一雪が降る街』として海外からも有名な調査があるんだよ！" },
+            { id: 5, title: "⑤ 雪が降ると静かになる理由", text: "新雪にはたくさんの小さな隙間があって、それが周りの音を吸収しちゃうから、大雪の日はいつもより静かに感じるんだって！" },
+            { id: 6, title: "⑥ 青森の冬の定番『地吹雪』", text: "地面に積もった雪が強風で激しく舞い上がる現象を『地吹雪（じふぶき）』と言うよ。ひどい時は前が真っ白で見えなくなるんだ！" },
+            { id: 7, title: "⑦ 冬のりんごは特別な味", text: "青森名産のりんご。冬の間、雪の中でじっくり保存された『雪室りんご』は、みずみずしくてとっても甘くなるんだよ！" },
+            { id: 8, title: "⑧ 黄色い看板の正体は？", text: "冬の青森の道路脇には、矢印が下を向いた赤い白のシマシマのポールが立っているよ。これは雪で道路の端っこが見えなくなった時の目印んだ！" },
+            { id: 9, title: "⑨ 雪道の歩き方のコツ", text: "滑りやすい雪道を歩くときは、歩幅を小さくして、足の裏全体で地面を踏みしめる『ペンギン歩き』をするのがコツだよ！" },
+            { id: 10, title: "⑩ 特別な冬のストーブ列車", text: "津軽鉄道では、車内に本物のダルマストーブがある『ストーブ列車』が冬限定で走るよ。するめを焼いて食べるのが名物んだ！" }
+        ];
+
+        function showScreen(screenId) {
+            const screens = document.querySelectorAll('.screen');
+            screens.forEach(s => s.classList.remove('active'));
+            
+            document.getElementById('game-container').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            
+            const target = document.getElementById(screenId);
+            if (target) {
+                target.classList.add('active');
+            }
+        }
+
+        function selectStage(stageType) {
+            showScreen('description-screen');
+            const titleEl = document.getElementById('desc-title');
+            const textEl = document.getElementById('desc-text');
+            const startBtn = document.getElementById('start-game-btn');
+
+            if (stageType === 'tsurara') {
+                titleEl.innerText = "❄ STAGE 1：つらら版";
+                textEl.innerHTML = `
+                    ・レベルは３つある（最大Lv.3）<br>
+                    ・レベルごとにつららの速さや数が少しかわる<br>
+                    ・レベルは１５秒ごとあがる<br>
+                    ・クリアは４５秒生き残ったら<br><br>
+                    <span style="color:#ffcc00; font-weight:bold;">★ステージをクリアすると、まだ持っていない豆知識が順番に手に入るよ！</span>
+                `;
+                startBtn.onclick = function() { startGame('tsurara'); };
+            } else if (stageType === 'morimori') {
+                titleEl.innerText = "🚧 STAGE 2：障害物もりもり版";
+                textEl.innerHTML = `
+                    ・猛スピードで迫りくる障害物をよけまくれ！<br>
+                    ・クリアは４０秒生き残ったら<br><br>
+                    <span style="color:#ffcc00; font-weight:bold;">★ステージをクリアすると、まだ持っていない豆知識が順番に手に入るよ！</span>
+                `;
+                startBtn.onclick = function() { startGame('morimori'); };
+            }
+        }
+
+        function openZukan() {
+            showScreen('zukan-screen');
+            changeZukanPage(1); 
+        }
+
+        function changeZukanPage(pageNumber) {
+            currentZukanPage = pageNumber;
+            document.getElementById('zukan-page-title').innerText = `ページ ${currentZukanPage} / 2`;
+
+            document.getElementById('prev-page-btn').disabled = (currentZukanPage === 1);
+            document.getElementById('next-page-btn').disabled = (currentZukanPage === 2);
+
+            const listDiv = document.getElementById('zukan-list');
+            listDiv.innerHTML = ""; 
+
+            let startIdx = (currentZukanPage - 1) * 5;
+            let endIdx = startIdx + 5;
+            let pageItems = knowledges.slice(startIdx, endIdx);
+
+            pageItems.forEach(k => {
+                const isUnlocked = localStorage.getItem("knowledge_" + k.id) === "true";
+                const item = document.createElement('div');
+                item.className = "zukan-item" + (isUnlocked ? " unlocked" : "");
+                
+                if (isUnlocked) {
+                    item.innerHTML = `<div class="zukan-title" style="color:#ffcc00;">${k.title}</div><div>${k.text}</div>`;
+                } else {
+                    item.innerHTML = `<div class="zukan-title" style="color:#888;">🔒 ？？？？？</div><div style="color:#666;">ステージクリアで解放！</div>`;
+                }
+                listDiv.appendChild(item);
+            });
+
+            document.getElementById('zukan-scroll-area').scrollTop = 0;
+        }
+
+        setInterval(() => {
+            if (!gameActive) return;
+            backgroundScrollY += scrollSpeed;
+            document.body.style.backgroundPositionY = backgroundScrollY + "px";
+        }, 20);
+
+        document.addEventListener("keydown", (e) => {
+            if (!gameActive) return;
+            const yukikade = 65;
+            if (e.key === "ArrowRight" && posX < window.innerWidth - yukikade - 40) posX += 20;
+            if (e.key === "ArrowLeft" && posX > yukikade) posX -= 20;
+            player.style.left = posX + "px";
+        });
+
+        function createTsurara() {
+            if (!gameActive) return;
+
+            const tsurara = document.createElement("img");
+            tsurara.src = "turara2.png"; 
+            tsurara.style.position = "absolute";
+            let tsuraraY = 0;
+            tsurara.style.left = Math.random() * (window.innerWidth - 80) + "px";
+            tsurara.style.top = "0px";
+            tsurara.style.width = "80px"; 
+            tsurara.style.height = "auto";
+            tsurara.style.zIndex = "100";
+
+            /* ✨ 白フチ ＋ 薄めのグレー影 */
+            tsurara.style.filter = `
+                drop-shadow(2px 0px 0px #ffffff) 
+                drop-shadow(-2px 0px 0px #ffffff) 
+                drop-shadow(0px 2px 0px #ffffff) 
+                drop-shadow(0px -2px 0px #ffffff)
+                drop-shadow(3px 4px 5px rgba(0, 0, 0, 0.6))
+            `;
+
+            document.getElementById("game-container").appendChild(tsurara);
+
+            const moveInterval = setInterval(() => {
+                if (!gameActive) {
+                    clearInterval(moveInterval);
+                    tsurara.remove();
+                    return;
+                }
+                
+                let fallSpeed = 6;              
+                if (level === 2) fallSpeed = 8;  
+                if (level >= 3) fallSpeed = 10.5; 
+                
+                tsuraraY += fallSpeed;
+                tsurara.style.top = tsuraraY + "px";
+
+                const pRect = player.getBoundingClientRect();
+                const tRect = tsurara.getBoundingClientRect();
+
+                const tLeft = tRect.left + 36;
+                const tRight = tRect.right - 36;
+                const tTop = tRect.top + 25;
+                const tBottom = tRect.bottom - 10;
+
+                const pLeft = pRect.left + 30;   
+                const pRight = pRect.right - 30;
+                const pTop = pRect.top + 100;     
+                const pBottom = pRect.bottom - 10; 
+
+                if (pLeft < tRight && pRight > tLeft && pTop < tBottom && pBottom > tTop) {
+                    gameActive = false;
+                    clearInterval(scoreTimer);
+                    clearInterval(tsuraraTimer); 
+                    
+                    document.getElementById("screenTitle").innerText = "GAME OVER";
+                    document.getElementById("screenTitle").style.color = "#ff4444";
+                    document.getElementById("screenMessage").innerText = "雪道は危険がいっぱいだ！";
+                    document.getElementById("finalScore").innerText = "スコア: " + score + "秒";
+                    document.getElementById("rewardKnowledge").style.display = "none"; 
+                    document.getElementById("gameOverScreen").style.display = "flex";
+                }
+
+                if (tsuraraY > window.innerHeight) {
+                    clearInterval(moveInterval);
+                    tsurara.remove();
+                }
+            }, 20);
+        }
+
+        function resetTsuraraTimer(intervalTime) {
+            if (tsuraraTimer) clearInterval(tsuraraTimer);
+            tsuraraTimer = setInterval(createTsurara, intervalTime);
+        }
+
+        function startGame(stageType) {
+            if (scoreTimer) clearInterval(scoreTimer);
+            if (tsuraraTimer) clearInterval(tsuraraTimer);
+
+            const screens = document.querySelectorAll('.screen');
+            screens.forEach(s => s.classList.remove('active'));
+
+            gameActive = true; 
+            document.getElementById('game-container').style.display = 'block';
+
+            let currentInterval = 1400; 
+            if (stageType === 'morimori') currentInterval = 250; 
+
+            score = 0;
+            level = 1;
+            document.getElementById("scoreBoard").innerText = "生存時間: 0秒 (Lv.1)";
+            
+            scoreTimer = setInterval(() => {
+                if (gameActive) {
+                    score++;
+                    document.getElementById("scoreBoard").innerText = "生存時間: " + score + "秒 (Lv." + level + ")";
+                    
+                    if (stageType === 'tsurara' && score >= 45) {
+                        gameActive = false; 
+                        clearInterval(scoreTimer); 
+                        clearInterval(tsuraraTimer); 
+                        
+                        document.getElementById("screenTitle").innerText = "STAGE CLEAR!!";
+                        document.getElementById("screenTitle").style.color = "#ffcc00"; 
+                        document.getElementById("screenMessage").innerText = ""; 
+                        document.getElementById("finalScore").innerText = "おめでとう！45秒間生き残った！";
+                        
+                        let luckyKnowledge = null;
+                        for (let i = 0; i < knowledges.length; i++) {
+                            let isUnlocked = localStorage.getItem("knowledge_" + knowledges[i].id) === "true";
+                            if (!isUnlocked) {
+                                luckyKnowledge = knowledges[i]; 
+                                break; 
+                            }
+                        }
+
+                        let rewardDiv = document.getElementById("rewardKnowledge");
+                        
+                        if (luckyKnowledge !== null) {
+                            localStorage.setItem("knowledge_" + luckyKnowledge.id, "true"); 
+                            
+                            rewardDiv.style.display = "block";
+                            rewardDiv.innerHTML = `<b style="color:#00bfff; font-size:20px;">🎁 新しいまめちしきをゲット！</b><br><br><b style="color:yellow; font-size:18px;">${luckyKnowledge.title}</b><br>${luckyKnowledge.text}`;
+                        } else {
+                            rewardDiv.style.display = "block";
+                            rewardDiv.innerHTML = `<b style="color:#ffcc00; font-size:20px;">⭐ まめちしきコンプリート中！ ⭐</b><br>タイトル画面の「図鑑」からすべての豆知識がいつでも読めるよ！`;
+                        }
+
+                        document.getElementById("gameOverScreen").style.display = "flex";
+                        return; 
+                    }
+
+                    if (stageType === 'morimori' && score >= 40) {
+                        gameActive = false; 
+                        clearInterval(scoreTimer); 
+                        clearInterval(tsuraraTimer); 
+                        
+                        document.getElementById("screenTitle").innerText = "STAGE CLEAR!!";
+                        document.getElementById("screenTitle").style.color = "#ffcc00"; 
+                        document.getElementById("screenMessage").innerText = ""; 
+                        document.getElementById("finalScore").innerText = "おめでとう！40秒間生き残った！";
+                        document.getElementById("gameOverScreen").style.display = "flex";
+                        return;
+                    }
+
+                    if (score % 15 === 0) {
+                        if (level < 3) { 
+                            level++;
+                        }
+                        document.getElementById("scoreBoard").innerText = "生存時間: " + score + "秒 (Lv." + level + ")";
+                        
+                        if (stageType !== 'morimori') { 
+                            if (level === 2) currentInterval = 900; 
+                            if (level === 3) currentInterval = 600; 
+                            resetTsuraraTimer(currentInterval);
+                        }
+
+                        const lvMsg = document.getElementById("levelUpMessage");
+                        lvMsg.innerText = "LEVEL " + level; 
+                        lvMsg.style.display = "block";      
+                        
+                        setTimeout(() => { lvMsg.style.display = "none"; }, 1000);
+                    }
+                }
+            }, 1000);
+
+            resetTsuraraTimer(currentInterval);
+        }
+    </script>
+</body>
+</html>
