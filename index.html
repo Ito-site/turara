@@ -2,20 +2,54 @@
 <html>
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>青森雪道サバイバー</title>
     <style>
-        body { 
+        * {
+            box-sizing: border-box;
+        }
+
+        /* 画面全体 */
+        html, body { 
             margin: 0; 
+            padding: 0;
+            width: 100vw;
+            height: 100dvh; 
             overflow: hidden; 
             font-family: sans-serif; 
+            background-color: #111111; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 🎮 ゲームのメイン枠 */
+        #game-app {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
             background-image: url("douro2.png"); 
-            background-size: 100% 100%;       
-            background-position: 0 0;   
+            background-size: cover;       
+            background-position: center top;   
             background-repeat: repeat-y; 
-            height: 100vh; 
-            /* 👇 背景を少しだけ暗く（0.2） */
             background-color: rgba(0, 0, 0, 0.2); 
             background-blend-mode: multiply;
+        }
+
+        /* 📱 iPad・PC画面（768px以上）の表示設定 */
+        @media (min-width: 768px) {
+            #game-app {
+                height: 96vh;             
+                width: calc(96vh * 0.56); 
+                max-width: 90vw;          
+                border-radius: 20px;      
+                box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 255, 255, 0.1); 
+                border: 2px solid #333;
+            }
         }
 
         /* 画面レイヤーの設定 */
@@ -30,186 +64,223 @@
             z-index: 2000;
             color: white;
             text-align: center;
+            padding: 20px;
         }
 
-        /* アクティブな画面だけ表示＆クリック可能にする */
         .screen.active {
-            display: block !important;
+            display: flex !important;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
         }
 
-        /* ボタンを真ん中に縦並びにする設定 */
         .menu-button-container {
             display: flex;
             flex-direction: column; 
             align-items: center;    
             gap: 15px;             
-            margin-top: 30px;      
+            margin-top: 20px;
+            width: 100%;
+            max-width: 320px;
         }
 
-        /* 📋 説明画面用のハコ */
         .description-box {
             background: rgba(255, 255, 255, 0.1);
             border: 2px solid #555;
             border-radius: 10px;
             padding: 15px;         
             margin: 15px auto;     
-            width: 75%;
+            width: 90%;
+            max-width: 380px;
             text-align: left;
             line-height: 1.7; 
         }
 
+        /* 🚶‍♂️ プレイヤーキャラ */
         #player { 
             position: absolute; 
-            bottom: 50px; 
-            left: 150px; 
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
             z-index: 100;
-            width: 100px; 
-            height: 200px; 
+            width: 130px !important;  
+            height: 210px !important; 
             background-image: url("hito2.png"); 
-            background-size: cover;       
-            background-position: center;   
+            background-size: contain;  
+            background-position: center bottom;   
             background-repeat: no-repeat;  
         }
 
         #scoreBoard {
-            position: absolute; top: 10px; left: 10px; 
+            position: absolute; top: 15px; left: 15px; 
             font-size: 20px; font-weight: bold; color: #ff3333; 
             z-index: 50;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px 12px;
+            border-radius: 5px;
         }
+
+        /* 👆 透明なタップ・クリックエリア */
+        #touch-left, #touch-right {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            z-index: 400;
+            cursor: pointer;
+        }
+        #touch-left { left: 0; }
+        #touch-right { right: 0; }
 
         #gameOverScreen {
             display: none;
-            position: fixed; top: 0; left: 0;
+            position: absolute; top: 0; left: 0;
             width: 100%; height: 100%;
             background-color: rgba(0, 0, 0, 0.85);
             color: white; text-align: center;
             z-index: 3000;
             flex-direction: column; justify-content: center; align-items: center;
+            padding: 20px;
         }
-        #gameOverScreen h1 { font-size: 50px; color: #ff4444; }
-        #gameOverScreen button { padding: 15px 30px; font-size: 20px; cursor: pointer; border-radius: 10px; margin: 10px; }
+        #gameOverScreen h1 { font-size: 38px; color: #ff4444; margin-bottom: 10px; }
+        #gameOverScreen button { padding: 12px 24px; font-size: 18px; cursor: pointer; border-radius: 10px; margin: 10px; }
 
         #levelUpMessage {
             display: none;
-            position: fixed;
+            position: absolute;
             top: 50%; left: 50%;
             transform: translate(-50%, -50%);
-            font-size: 70px; font-weight: bold; color: #ffcc00;
+            font-size: 50px; font-weight: bold; color: #ffcc00;
             text-shadow: 3px 3px 0px #000;
             z-index: 2500;
             animation: flash 0.5s alternate infinite;
         }
         @keyframes flash { from { opacity: 1; } to { opacity: 0.5; } }
 
-        /* 📖 5個並ぶ豆知識のハコスタイル */
         .zukan-item {
             background: rgba(255, 255, 255, 0.1);
             border: 2px solid #555;
             border-radius: 10px;
             padding: 15px;
-            margin: 15px auto;
-            width: 80%;
+            margin: 10px auto;
+            width: 90%;
+            max-width: 380px;
             text-align: left;
         }
         .unlocked { border-color: #ffcc00; background: rgba(255, 204, 0, 0.1); }
-        .zukan-title { font-size: 22px; font-weight: bold; margin-bottom: 5px; }
+        .zukan-title { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
         
-        /* 豆知識の表示エリア */
         #zukan-scroll-area {
-            height: calc(100vh - 220px); 
+            height: calc(100% - 160px); 
+            width: 100%;
             overflow-y: auto;            
             margin-top: 10px;
         }
 
-        /* 下部に固定するボタンエリア */
         .zukan-footer {
             position: absolute;
-            bottom: 25px;
+            bottom: 20px;
             left: 0;
             width: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
         }
 
-        button { font-size: 20px; padding: 12px 24px; cursor: pointer; border-radius: 5px; position: relative; z-index: 2100; }
-        .page-change-btn { background-color: #008080; color: white; min-width: 100px; font-weight: bold; }
+        button { 
+            font-size: 18px; 
+            padding: 12px 20px; 
+            cursor: pointer; 
+            border-radius: 8px; 
+            border: none;
+            position: relative; 
+            z-index: 2100; 
+        }
+        .page-change-btn { background-color: #008080; color: white; font-weight: bold; }
         .page-change-btn:disabled { background-color: #444; color: #888; cursor: not-allowed; }
     </style>
 </head>
 <body>
 
-    <div id="home-screen" class="screen active">
-        <h1 style="margin-top: 100px; font-size: 48px; line-height: 1.3; text-shadow: 3px 3px 6px #000; white-space: nowrap;">
-            青森雪道<br>
-            <span style="color: #ff4500;">サバイバー</span>
-        </h1>
-        <p style="font-size: 22px; color: #ccc; margin-top: 20px;">〜 つららを避けて生き残れ 〜</p>
-        
-        <div class="menu-button-container">
-            <button onclick="showScreen('stage-screen')" style="background-color: #228b22; color: white; width: 260px;">🎮 ゲームをはじめる</button>
-            <button onclick="openZukan()" style="background-color: #ff8c00; color: white; width: 260px;">📖 まめちしき図鑑</button>
-        </div>
-    </div>
+    <div id="game-app">
 
-    <div id="stage-screen" class="screen">
-        <h1 style="margin-top: 150px; font-size: 40px;">ステージを選んでね！</h1>
-        <div class="menu-button-container">
-            <button onclick="selectStage('tsurara')" style="width: 320px;">つらら版（ステージ1）</button>
-            <button onclick="selectStage('morimori')" style="width: 320px;">障害物もりもり版（ステージ2）</button>
-            <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; margin-top: 20px; font-size: 16px; padding: 8px 16px; width: 180px;">⬅ タイトルにもどる</button>
-        </div>
-    </div>
-
-    <div id="description-screen" class="screen">
-        <h1 id="desc-title" style="margin-top: 60px; color: #ffcc00; font-size: 36px;">ステージ説明</h1>
-        
-        <div class="description-box">
-            <p id="desc-text" style="font-size: 18px; margin: 0;"></p>
+        <div id="home-screen" class="screen active">
+            <h1 style="font-size: 38px; line-height: 1.3; text-shadow: 3px 3px 6px #000; margin: 0;">
+                青森雪道<br>
+                <span style="color: #ff4500;">サバイバー</span>
+            </h1>
+            <p style="font-size: 18px; color: #ccc; margin-top: 15px;">〜 つららを避けて生き残れ 〜</p>
+            
+            <div class="menu-button-container">
+                <button onclick="showScreen('stage-screen')" style="background-color: #228b22; color: white; width: 240px;">🎮 ゲームをはじめる</button>
+                <button onclick="openZukan()" style="background-color: #ff8c00; color: white; width: 240px;">📖 まめちしき図鑑</button>
+            </div>
         </div>
 
-        <div class="menu-button-container" style="margin-top: 15px;">
-            <button id="start-game-btn" style="background-color: #ff3333; color: white; width: 320px; font-size: 24px; font-weight: bold; white-space: nowrap;">🚶‍♂️ ゲームスタート！</button>
-            <button onclick="showScreen('stage-screen')" style="background-color: #555; color: white; width: 180px; font-size: 16px; padding: 8px 16px;">⬅ もどる</button>
-        </div>
-    </div>
-
-    <div id="zukan-screen" class="screen">
-        <h1 style="margin-top: 40px; color: #ffcc00; margin-bottom: 5px;">📖 青森まめちしき図鑑</h1>
-        <p id="zukan-page-title" style="font-size: 18px; color: #aaa; margin: 0;">ページ 1 / 2</p>
-        
-        <div id="zukan-scroll-area">
-            <div id="zukan-list"></div>
+        <div id="stage-screen" class="screen">
+            <h1 style="font-size: 28px;">ステージを選んでね！</h1>
+            <div class="menu-button-container">
+                <button onclick="selectStage('tsurara')" style="width: 260px; background:#fff; color:#000;">つらら版（ステージ1）</button>
+                <button onclick="selectStage('morimori')" style="width: 260px; background:#fff; color:#000;">障害物もりもり版（ステージ2）</button>
+                <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; margin-top: 15px; font-size: 15px; padding: 8px 16px; width: 160px;">⬅ タイトルにもどる</button>
+            </div>
         </div>
 
-        <div class="zukan-footer">
-            <button id="prev-page-btn" class="page-change-btn" onclick="changeZukanPage(1)">1ページ目</button>
-            <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; font-size: 16px; padding: 12px 20px;">⬅ もどる</button>
-            <button id="next-page-btn" class="page-change-btn" onclick="changeZukanPage(2)">2ページ目</button>
-        </div>
-    </div>
+        <div id="description-screen" class="screen">
+            <h1 id="desc-title" style="color: #ffcc00; font-size: 28px; margin: 0;">ステージ説明</h1>
+            
+            <div class="description-box">
+                <p id="desc-text" style="font-size: 15px; margin: 0;"></p>
+            </div>
 
-    <div id="game-container" style="display: none; position: absolute; top:0; left:0; width:100%; height:100%;">
-        <div id="scoreBoard">生存時間: 0秒</div>
-        <div id="player"></div>
-        <div id="levelUpMessage">LEVEL UP!</div>
-    </div>
-
-    <div id="gameOverScreen">
-        <h1 id="screenTitle">GAME OVER</h1>
-        <h2 id="finalScore" style="font-size: 30px; color: yellow;">スコア: 0秒</h2>
-        <p id="screenMessage">雪道は危険がいっぱいだ！</p>
-        <div id="rewardKnowledge" style="display:none; background:rgba(0,191,255,0.2); border:2px dashed #00bfff; padding:15px; border-radius:10px; width:70%; margin:15px auto; text-align:left;"></div>
-        
-        <div>
-            <button onclick="location.reload()" style="background-color: #333; color: white;">タイトルへ戻る</button>
+            <div class="menu-button-container">
+                <button id="start-game-btn" style="background-color: #ff3333; color: white; width: 260px; font-size: 20px; font-weight: bold;">🚶‍♂️ ゲームスタート！</button>
+                <button onclick="showScreen('stage-screen')" style="background-color: #555; color: white; width: 150px; font-size: 14px; padding: 8px 16px;">⬅ もどる</button>
+            </div>
         </div>
+
+        <div id="zukan-screen" class="screen">
+            <h1 style="color: #ffcc00; margin: 0; font-size: 26px;">📖 青森まめちしき図鑑</h1>
+            <p id="zukan-page-title" style="font-size: 15px; color: #aaa; margin: 5px 0 0 0;">ページ 1 / 2</p>
+            
+            <div id="zukan-scroll-area">
+                <div id="zukan-list"></div>
+            </div>
+
+            <div class="zukan-footer">
+                <button id="prev-page-btn" class="page-change-btn" onclick="changeZukanPage(1)">1ページ目</button>
+                <button onclick="showScreen('home-screen')" style="background-color: #555; color: white; font-size: 14px; padding: 10px 14px;">⬅ もどる</button>
+                <button id="next-page-btn" class="page-change-btn" onclick="changeZukanPage(2)">2ページ目</button>
+            </div>
+        </div>
+
+        <div id="game-container" style="display: none; position: absolute; top:0; left:0; width:100%; height:100%;">
+            <div id="scoreBoard">生存時間: 0秒</div>
+            <div id="player"></div>
+            <div id="levelUpMessage">LEVEL UP!</div>
+
+            <div id="touch-left"></div>
+            <div id="touch-right"></div>
+        </div>
+
+        <div id="gameOverScreen">
+            <h1 id="screenTitle">GAME OVER</h1>
+            <h2 id="finalScore" style="font-size: 24px; color: yellow;">スコア: 0秒</h2>
+            <p id="screenMessage">雪道は危険がいっぱいだ！</p>
+            <div id="rewardKnowledge" style="display:none; background:rgba(0,191,255,0.2); border:2px dashed #00bfff; padding:12px; border-radius:10px; width:90%; max-width:350px; margin:15px auto; text-align:left; font-size:14px;"></div>
+            
+            <div>
+                <button onclick="location.reload()" style="background-color: #333; color: white;">タイトルへ戻る</button>
+            </div>
+        </div>
+
     </div>
 
     <script>
+        const app = document.getElementById("game-app");
         const player = document.getElementById("player");
-        let posX = 150;
+        let posX = 0;
         let score = 0;
         let gameActive = false; 
         let level = 1;
@@ -311,15 +382,47 @@
         setInterval(() => {
             if (!gameActive) return;
             backgroundScrollY += scrollSpeed;
-            document.body.style.backgroundPositionY = backgroundScrollY + "px";
+            app.style.backgroundPositionY = backgroundScrollY + "px";
         }, 20);
 
+       /* 🚶‍♂️ 移動処理（画面サイズに合わせて移動量を自動調整） */
+function moveLeft() {
+    if (!gameActive) return;
+    // 画面横幅の約 7.5% 分移動する（どの端末でも同じステップ数で端まで行ける）
+    const step = app.clientWidth * 0.07; 
+    if (posX > 0) {
+        posX -= step;
+        if (posX < 0) posX = 0;
+        player.style.left = posX + "px";
+    }
+}
+
+function moveRight() {
+    if (!gameActive) return;
+    const appWidth = app.clientWidth;
+    const playerWidth = player.clientWidth;
+    const step = app.clientWidth * 0.07;
+    if (posX < appWidth - playerWidth) {
+        posX += step;
+        if (posX > appWidth - playerWidth) posX = appWidth - playerWidth;
+        player.style.left = posX + "px";
+    }
+}
+        /* 📱 タップ・クリック操作 */
+        const touchLeft = document.getElementById("touch-left");
+        const touchRight = document.getElementById("touch-right");
+
+        touchLeft.addEventListener("touchstart", (e) => { e.preventDefault(); moveLeft(); });
+        touchLeft.addEventListener("mousedown", (e) => { e.preventDefault(); moveLeft(); });
+
+        touchRight.addEventListener("touchstart", (e) => { e.preventDefault(); moveRight(); });
+        touchRight.addEventListener("mousedown", (e) => { e.preventDefault(); moveRight(); });
+
+        /* ⌨️ キーボード操作 */
         document.addEventListener("keydown", (e) => {
             if (!gameActive) return;
-            const yukikade = 65;
-            if (e.key === "ArrowRight" && posX < window.innerWidth - yukikade - 40) posX += 20;
-            if (e.key === "ArrowLeft" && posX > yukikade) posX -= 20;
-            player.style.left = posX + "px";
+            if (e.key === "ArrowRight") moveRight();
+            if (e.key === "ArrowLeft") moveLeft();
         });
 
         function createTsurara() {
@@ -328,20 +431,23 @@
             const tsurara = document.createElement("img");
             tsurara.src = "turara2.png"; 
             tsurara.style.position = "absolute";
-            let tsuraraY = 0;
-            tsurara.style.left = Math.random() * (window.innerWidth - 80) + "px";
-            tsurara.style.top = "0px";
-            tsurara.style.width = "80px"; 
+            let tsuraraY = -80; // 画面の上側の見えない位置からスタート
+
+            const appWidth = app.clientWidth;
+            tsurara.style.left = (Math.random() * (appWidth - 60)) + "px";
+            
+            tsurara.style.top = "-80px";
+            tsurara.style.width = "60px"; 
             tsurara.style.height = "auto";
             tsurara.style.zIndex = "100";
 
-            /* ✨ 白フチ ＋ 薄めのグレー影 */
+            /* ネイビー・ブルーの影 */
             tsurara.style.filter = `
                 drop-shadow(2px 0px 0px #ffffff) 
                 drop-shadow(-2px 0px 0px #ffffff) 
                 drop-shadow(0px 2px 0px #ffffff) 
                 drop-shadow(0px -2px 0px #ffffff)
-                drop-shadow(3px 4px 5px rgba(0, 0, 0, 0.6))
+                drop-shadow(5px 5px 4px rgba(10, 30, 60, 0.7))
             `;
 
             document.getElementById("game-container").appendChild(tsurara);
@@ -360,20 +466,26 @@
                 tsuraraY += fallSpeed;
                 tsurara.style.top = tsuraraY + "px";
 
+                /* 💥 当たり判定（画像の透明な余白を除外して体にだけ当たるようマージンを適用） */
                 const pRect = player.getBoundingClientRect();
                 const tRect = tsurara.getBoundingClientRect();
 
-                const tLeft = tRect.left + 36;
-                const tRight = tRect.right - 36;
-                const tTop = tRect.top + 25;
-                const tBottom = tRect.bottom - 10;
+                // キャラの余白を削った「本当の体」の範囲
+                const playerBodyLeft = pRect.left + 50;
+                const playerBodyRight = pRect.right - 50;
+                const playerBodyTop = pRect.top + 80;
+                const playerBodyBottom = pRect.bottom - 50;
 
-                const pLeft = pRect.left + 30;   
-                const pRight = pRect.right - 30;
-                const pTop = pRect.top + 100;     
-                const pBottom = pRect.bottom - 10; 
+                // つららの判定余白
+                const tsuraraBodyLeft = tRect.left + 10;
+                const tsuraraBodyRight = tRect.right - 10;
 
-                if (pLeft < tRight && pRight > tLeft && pTop < tBottom && pBottom > tTop) {
+                if (
+                    playerBodyLeft < tsuraraBodyRight &&
+                    playerBodyRight > tsuraraBodyLeft &&
+                    playerBodyTop < tRect.bottom &&
+                    playerBodyBottom > tRect.top
+                ) {
                     gameActive = false;
                     clearInterval(scoreTimer);
                     clearInterval(tsuraraTimer); 
@@ -386,7 +498,7 @@
                     document.getElementById("gameOverScreen").style.display = "flex";
                 }
 
-                if (tsuraraY > window.innerHeight) {
+                if (tsuraraY > app.clientHeight) {
                     clearInterval(moveInterval);
                     tsurara.remove();
                 }
@@ -402,11 +514,18 @@
             if (scoreTimer) clearInterval(scoreTimer);
             if (tsuraraTimer) clearInterval(tsuraraTimer);
 
+            // 残っているつららを削除
+            const oldTsuraras = document.querySelectorAll('#game-container img');
+            oldTsuraras.forEach(t => t.remove());
+
             const screens = document.querySelectorAll('.screen');
             screens.forEach(s => s.classList.remove('active'));
 
             gameActive = true; 
             document.getElementById('game-container').style.display = 'block';
+
+            posX = (app.clientWidth / 2) - (player.clientWidth / 2);
+            player.style.left = posX + "px";
 
             let currentInterval = 1400; 
             if (stageType === 'morimori') currentInterval = 250; 
@@ -443,12 +562,11 @@
                         
                         if (luckyKnowledge !== null) {
                             localStorage.setItem("knowledge_" + luckyKnowledge.id, "true"); 
-                            
                             rewardDiv.style.display = "block";
-                            rewardDiv.innerHTML = `<b style="color:#00bfff; font-size:20px;">🎁 新しいまめちしきをゲット！</b><br><br><b style="color:yellow; font-size:18px;">${luckyKnowledge.title}</b><br>${luckyKnowledge.text}`;
+                            rewardDiv.innerHTML = `<b style="color:#00bfff; font-size:16px;">🎁 新しいまめちしきをゲット！</b><br><br><b style="color:yellow; font-size:15px;">${luckyKnowledge.title}</b><br>${luckyKnowledge.text}`;
                         } else {
                             rewardDiv.style.display = "block";
-                            rewardDiv.innerHTML = `<b style="color:#ffcc00; font-size:20px;">⭐ まめちしきコンプリート中！ ⭐</b><br>タイトル画面の「図鑑」からすべての豆知識がいつでも読めるよ！`;
+                            rewardDiv.innerHTML = `<b style="color:#ffcc00; font-size:16px;">⭐ まめちしきコンプリート中！ ⭐</b><br>タイトル画面の「図鑑」からすべての豆知識がいつでも読めるよ！`;
                         }
 
                         document.getElementById("gameOverScreen").style.display = "flex";
@@ -489,7 +607,12 @@
                 }
             }, 1000);
 
-            resetTsuraraTimer(currentInterval);
+            // ゲーム開始後、少し置いてからつらら生成を開始（即死防止）
+            setTimeout(() => {
+                if (gameActive) {
+                    resetTsuraraTimer(currentInterval);
+                }
+            }, 500);
         }
     </script>
 </body>
